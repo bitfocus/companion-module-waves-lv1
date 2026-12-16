@@ -1,8 +1,7 @@
-import os from 'node:os'
 import { SomeCompanionConfigField } from '@companion-module/base'
 import { getDiscoveryCache, refreshDiscovery } from './discovery-cache.js'
 import { multicastInterfaces } from './zdns-discover.js'
-import { SURFACE_DEFAULT_PORT } from './surface.js'
+import { SURFACE_DEFAULT_PORT, SURFACE_DRIVER_URL } from './surface.js'
 
 export type ModuleConfig = {
 	/** Encoded "ip:port" picked from the discovered-LV1s dropdown. Empty = use custom host/port. */
@@ -35,21 +34,7 @@ const IPV4_OR_NAME_OR_EMPTY =
 	'/^$|^(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)$' +
 	'|^(?=[^.]*[A-Za-z]|.*\\.[^.]*[A-Za-z])[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*$/'
 
-/** Install page links on every IPv4 address of this (Companion's) computer. */
-function installLinks(label: string): string {
-	const path = `/instance/${encodeURIComponent(label || 'LV1')}/surface`
-	const real: string[] = []
-	const virtual: string[] = []
-	for (const [name, list] of Object.entries(os.networkInterfaces())) {
-		// WSL / Hyper-V / VM adapters cannot be reached from the desk: list them only as a last resort.
-		const target = /vEthernet|WSL|Hyper-V|VirtualBox|VMware|docker|vboxnet/i.test(name) ? virtual : real
-		for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) target.push(a.address)
-	}
-	const ips = real.length ? real : virtual.length ? virtual : ['127.0.0.1']
-	return ips.map((ip) => `http://${ip}:8000${path}`).join('\n')
-}
-
-export function GetConfigFields(label = '', config?: Partial<ModuleConfig>): SomeCompanionConfigField[] {
+export function GetConfigFields(config?: Partial<ModuleConfig>): SomeCompanionConfigField[] {
 	const { entries, ageMs } = getDiscoveryCache()
 
 	// Kick off a fresh discovery every time the config dialog opens (the background scans
@@ -130,10 +115,9 @@ export function GetConfigFields(label = '', config?: Partial<ModuleConfig>): Som
 			width: 12,
 			isVisibleExpression: surfaceOnly,
 			value:
-				'Open one of these links in a browser on the eMotion LV1 computer, download the installer and run it ' +
-				'(close eMotion first). Then start eMotion, add "Companion Surface" in the Controls panel and save.\n\n' +
-				installLinks(label) +
-				'\n\nIf your Companion web interface does not use port 8000, change it in the link. ' +
+				'On the computer that runs eMotion LV1, download the Companion Surface installer (Windows or macOS) from ' +
+				`${SURFACE_DRIVER_URL} and run it with eMotion closed. ` +
+				'Then start eMotion, add "Companion Surface" in the Controls panel and save. ' +
 				'In this mode the module talks only to Companion Surface; MyRemote is not used.',
 		},
 		{

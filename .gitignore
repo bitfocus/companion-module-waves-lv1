@@ -16,3 +16,6 @@ DEBUG-*
 
 # Stray nested clone (can't be removed cleanly — ignore it)
 companion-module-waves-lv1/
+
+# Companion Surface installers: published with the driver (github.com/miglourenco/companion-surface-updates), never in this module
+surface/
