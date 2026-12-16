@@ -1,7 +1,7 @@
 import { SomeCompanionConfigField } from '@companion-module/base'
 import { getDiscoveryCache, refreshDiscovery } from './discovery-cache.js'
 import { multicastInterfaces } from './zdns-discover.js'
-import { SURFACE_DEFAULT_PORT, SURFACE_DRIVER_URL } from './surface.js'
+import { SURFACE_DEFAULT_PORT, SURFACE_DRIVER_REPO, SURFACE_DRIVER_URL } from './surface.js'
 
 export type ModuleConfig = {
 	/** Encoded "ip:port" picked from the discovered-LV1s dropdown. Empty = use custom host/port. */
@@ -114,11 +114,13 @@ export function GetConfigFields(config?: Partial<ModuleConfig>): SomeCompanionCo
 			label: 'Install Companion Surface on the eMotion LV1 computer',
 			width: 12,
 			isVisibleExpression: surfaceOnly,
+			// Companion 5 renders static text as Markdown (links clickable).
 			value:
-				'On the computer that runs eMotion LV1, download the Companion Surface installer (Windows or macOS) from ' +
-				`${SURFACE_DRIVER_URL} and run it with eMotion closed. ` +
-				'Then start eMotion, add "Companion Surface" in the Controls panel and save. ' +
-				'In this mode the module talks only to Companion Surface; MyRemote is not used.',
+				'On the computer that runs eMotion LV1, download the Companion Surface installer from its ' +
+				`[latest release](${SURFACE_DRIVER_URL}) (Windows or macOS) and run it with eMotion closed. ` +
+				'Then start eMotion, add **Companion Surface** in the Controls panel and save. ' +
+				'In this mode the module talks only to Companion Surface; MyRemote is not used.\n\n' +
+				`The driver is open source: [${SURFACE_DRIVER_REPO.replace('https://', '')}](${SURFACE_DRIVER_REPO})`,
 		},
 		{
 			type: 'static-text',

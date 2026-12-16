@@ -5,8 +5,10 @@ import type { ControlAddress } from './surface-client.js'
 
 /** The oldest driver this module is meant for: an older one on the desk gets a hint to update. */
 export const SURFACE_DRIVER_VERSION = '0.1.33'
-/** The driver's releases (Windows and macOS installers) and source. */
-export const SURFACE_DRIVER_URL = 'https://github.com/miglourenco/companion-surface-updates/releases/latest'
+/** The driver's own repository (source, releases, online updates). */
+export const SURFACE_DRIVER_REPO = 'https://github.com/miglourenco/companion-surface-updates'
+/** Its latest release (Windows and macOS installers). */
+export const SURFACE_DRIVER_URL = `${SURFACE_DRIVER_REPO}/releases/latest`
 export const SURFACE_DEFAULT_PORT = 9460
 
 /** Controls verified in the eMotion UI (tt / track are the desk's track type / index). */
