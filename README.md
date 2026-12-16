@@ -45,9 +45,9 @@ troubleshooting table in [`companion/HELP.md`](companion/HELP.md).
 ## Quick start: Companion Surface
 
 1. Set **Connect through** to **Companion Surface**.
-2. On the computer that runs eMotion LV1, open the link shown in the settings
-   (`http://<Companion IP>:8000/instance/<connection label>/surface`). The page
-   works without internet and offers both installers:
+2. On the computer that runs eMotion LV1, download the driver from its
+   [latest release](https://github.com/miglourenco/companion-surface-updates/releases/latest)
+   (a separate, open-source project: [companion-surface-updates](https://github.com/miglourenco/companion-surface-updates)):
    - **Windows** 10 / 11 (x64): `CompanionSurface-Setup.exe`. Not signed: _More info → Run anyway_.
    - **macOS** 11 or newer (Intel and Apple Silicon): `CompanionSurface-Setup.pkg`. Not signed by
      Apple: _System Settings → Privacy & Security → Open Anyway_.
@@ -58,8 +58,9 @@ troubleshooting table in [`companion/HELP.md`](companion/HELP.md).
 
 The driver listens on TCP port 9460 (optional password, set on both sides).
 MyRemote is not used in this mode and doesn't need to be enabled. When the
-driver on the desk is older than the one in the module, the connection status
-says so: install it again from the same page.
+eMotion computer has internet, the driver offers its own updates in its gear
+window. When the driver on the desk is older than this module expects, the
+connection status says so.
 
 ## Features at a glance
 
@@ -116,16 +117,13 @@ to see every stereo strip's width / rotation (on macOS: Control and Option).
 
 See [`companion/HELP.md`](companion/HELP.md) for the full reference.
 
-## Why this package contains an .exe and a .pkg
+## The Companion Surface driver
 
-`surface/CompanionSurface-Setup.exe` (Windows) and `surface/CompanionSurface-Setup.pkg`
-(macOS) are the installers of the Companion Surface driver. The driver has to be
-installed on the computer that runs eMotion LV1, which is usually not the
-Companion machine and is often offline at FOH, so the module carries both
-installers (`build-config.cjs`, `extraFiles`) and serves them from its own HTTP
-handler. The files travel base64-encoded inside that page, because Companion's
-HTTP bridge only carries text. Companion and the module never run them; they are
-only offered as downloads. MyRemote mode does not need them.
+The driver that runs inside eMotion LV1 is a separate project with its own
+source code, releases and online updates:
+[github.com/miglourenco/companion-surface-updates](https://github.com/miglourenco/companion-surface-updates).
+This module contains no executables; it only talks to the driver over TCP.
+MyRemote mode does not need it.
 
 ## Protocol highlights (MyRemote)
 
@@ -164,11 +162,11 @@ Output goes to `dist/`. To test in Companion locally, point Companion's
 yarn dev          # tsc --watch
 yarn lint
 yarn test
-yarn package      # build + companion-module-build for distribution (includes surface/)
+yarn package      # build + companion-module-build for distribution
 ```
 
-The driver itself is built separately; its installers are committed in
-`surface/` and its version is `SURFACE_DRIVER_VERSION` in `src/surface.ts`.
+The driver is built and released in its own repository. `SURFACE_DRIVER_VERSION`
+in `src/surface.ts` is the oldest driver this module is meant for.
 
 ## Repository layout
 
@@ -176,8 +174,6 @@ The driver itself is built separately; its installers are committed in
 companion/
   manifest.json        # Companion module metadata
   HELP.md              # in-app help shown to users
-surface/               # Companion Surface installers (Windows .exe, macOS .pkg)
-build-config.cjs       # ships surface/ with the package
 src/
   main.ts              # InstanceBase entrypoint, both connection modes
   config.ts            # config dialog fields
@@ -193,7 +189,7 @@ src/
   zdns-discover.ts     # custom Waves multicast discovery
   discovery-cache.ts   # one-shot scan + dedup
   # Companion Surface mode
-  surface.ts           # driver version, install page
+  surface.ts           # driver version and link
   surface-client.ts    # TCP client for the driver
   surface-model.ts     # what the driver reported (tracks, flips, Talk Back)
   surface-actions.ts   # actions and feedbacks

@@ -12,8 +12,6 @@ import {
 	InstanceBase,
 	InstanceStatus,
 	type CompanionFeedbackSchema,
-	type CompanionHTTPRequest,
-	type CompanionHTTPResponse,
 	type CompanionOptionValues,
 	type CompanionVariableValues,
 	type SomeCompanionConfigField,
@@ -41,7 +39,7 @@ import { AuxMap, parseAuxTracks } from './aux-map.js'
 import { MASK_GROUPS, decodeRouteMask, isTalkBackDest, routeKey } from './routing.js'
 import { parseIOConnections, rowLabel, rowTrack } from './io-connections.js'
 import { SurfaceClient, controlKey, type ControlAddress, type ControlUpdate } from './surface-client.js'
-import { SURFACE_DEFAULT_PORT, SURFACE_DRIVER_VERSION, compareVersions, surfaceInstallPage } from './surface.js'
+import { SURFACE_DEFAULT_PORT, SURFACE_DRIVER_URL, SURFACE_DRIVER_VERSION, compareVersions } from './surface.js'
 import {
 	SurfaceModel,
 	DEFAULT_MODE_NAMES,
@@ -388,7 +386,7 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 	}
 
 	getConfigFields(): SomeCompanionConfigField[] {
-		return GetConfigFields(this.label, this.config)
+		return GetConfigFields(this.config)
 	}
 
 	updateActions(): void {
@@ -564,7 +562,7 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 			this.surfaceStartNameRefresh(s)
 			this.surfaceProblem =
 				version && compareVersions(version, SURFACE_DRIVER_VERSION) < 0
-					? `Companion Surface ${version} on the desk is older than ${SURFACE_DRIVER_VERSION} — reinstall it from the install page`
+					? `Companion Surface ${version} on the desk is older than ${SURFACE_DRIVER_VERSION}: update it from its settings window in eMotion or from ${SURFACE_DRIVER_URL}`
 					: null
 			this.log('info', `Companion Surface ${version ?? '?'} connected on ${host}:${port}`)
 			this.reportStatus()
@@ -1528,20 +1526,6 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 
 	surfaceSetBool(a: ControlAddress, on: boolean): void {
 		this.surfaceSet(a, on ? 1 : 0)
-	}
-
-	/** Serves the Companion Surface install page: http://<companion>/instance/<label>/surface */
-	handleHttpRequest(request: CompanionHTTPRequest): CompanionHTTPResponse {
-		const p = request.path.replace(/\/+$/, '')
-		if (p === '' || p === '/surface') {
-			const page = surfaceInstallPage()
-			return {
-				status: page.status,
-				headers: { 'Content-Type': page.status === 200 ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8' },
-				body: page.body,
-			}
-		}
-		return { status: 404, body: 'Not found' }
 	}
 
 	// ─── I/O patch (experimental) ─────────────────────────────────────────

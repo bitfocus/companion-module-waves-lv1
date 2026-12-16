@@ -283,15 +283,18 @@ Each one has a feedback that follows changes made on the desk.
 
 ### Installing it on the desk computer
 
+Companion Surface is a separate, open-source driver (MIT): its source code and
+installers are at
+[github.com/miglourenco/companion-surface-updates](https://github.com/miglourenco/companion-surface-updates).
+This module does not include it.
+
 1. In the connection settings, set **Connect through** to **Companion Surface**.
-2. On the computer that runs eMotion LV1, open a browser at
-   `http://<Companion's IP>:8000/instance/<connection label>/surface`
-   (use your Companion web port if it is not 8000) and download the installer.
-   The page works without internet access.
-3. Close eMotion LV1 and run the installer: the page has one for Windows and
-   one for macOS. Neither is signed: on Windows click **More info → Run
-   anyway**; on macOS, if the installer will not open, go to **System Settings →
-   Privacy & Security → Open Anyway**.
+2. On the computer that runs eMotion LV1, download the installer from the
+   driver's [latest release](https://github.com/miglourenco/companion-surface-updates/releases/latest):
+   `CompanionSurface-Setup.exe` (Windows) or `CompanionSurface-Setup.pkg` (macOS).
+3. Close eMotion LV1 and run the installer. Neither is signed yet: on Windows
+   click **More info → Run anyway**; on macOS, if the installer will not open,
+   go to **System Settings → Privacy & Security → Open Anyway**.
 4. Start eMotion LV1, open the **Controls** panel, add **Companion Surface**
    and save. Its gear button shows the computer's addresses, the connected
    Companion and the port / password settings.
@@ -301,9 +304,10 @@ Each one has a feedback that follows changes made on the desk.
    network, VPN, Companion in Docker).
 
 The driver listens on TCP port 9460. In this mode the module talks only to
-Companion Surface: MyRemote is not used and does not need to be enabled. If the
-driver on the desk is older than the one in this module, the connection status
-says so: install it again from the same page.
+Companion Surface: MyRemote is not used and does not need to be enabled. When
+the eMotion computer has internet, the driver offers its own updates in its gear
+window (**Download and install**; installing closes eMotion). If the driver on
+the desk is older than this module expects, the connection status says so.
 
 ### In eMotion itself
 
@@ -314,8 +318,8 @@ gear window (Controls panel → Companion Surface → gear):
   the mixer area (the top bar with the lock button stays visible). Put the
   images in `C:\ProgramData\Companion Surface\Lock Images` (macOS:
   `/Users/Shared/Companion Surface/Lock Images`): `My Show.png` is
-  used for the session "My Show", `PSM_%.png` for every session whose name
-  starts with `PSM_` (`%` = any text; Windows does not allow `*` in file names),
+  used for the session "My Show", `Tour_%.png` for every session whose name
+  starts with `Tour_` (`%` = any text; Windows does not allow `*` in file names),
   and `default.png` for all others. PNG, JPG or BMP; Fit / Fill / Stretch; a
   Preview button shows the image for 5 seconds.
 - On macOS Ctrl is the **Control** key and Alt the **Option** key, as in eMotion.

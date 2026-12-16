@@ -1,6 +1,6 @@
 {
 	"name": "companion-module-waves-lv1",
-	"version": "2.1.2",
+	"version": "2.1.3",
 	"main": "dist/main.js",
 	"type": "module",
 	"scripts": {
