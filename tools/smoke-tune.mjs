@@ -171,6 +171,19 @@ if (REAL)
 		assert.match(deskLog.filter((l) => l.includes('Vox 1') && l.includes('←')).at(-1) ?? '', /← Bb \(state 15\)/)
 		assert.equal((await sum()).root, 10)
 	})
+await check('slide notes: "Key: Eb" sets Eb; notes without a key change nothing, quietly', async () => {
+	const notes = (root) =>
+		tuneActions(self).tuneSetRoot.callback({ options: { root, quiet: true, scope: 'inputs', match: 'tune' } }, {})
+	await notes('Intro x2\n[Key: Eb]\nband only')
+	await sleep(200)
+	assert.equal((await sum()).root, Ds)
+	const before = logs.length
+	await notes('A cappella first verse')
+	await notes('')
+	await sleep(200)
+	assert.equal((await sum()).root, Ds)
+	assert.equal(logs.slice(before).filter((l) => l.includes('[warn]')).length, 0, logs.slice(before).join('\n'))
+})
 await check('no "guessing the order" warning was needed', async () => {
 	assert.equal(logs.filter((l) => l.includes('not known yet')).length, 0, logs.join('\n'))
 })

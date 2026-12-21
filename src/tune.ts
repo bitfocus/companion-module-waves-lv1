@@ -25,7 +25,7 @@ import {
 	KEY_NAMES,
 	keyName,
 	rootSpelling,
-	parseNote,
+	findKey,
 	summarize,
 	transpose,
 	type RootSummary,
@@ -196,7 +196,7 @@ const rootField = (id = 'root', label = 'Root'): AnyOpt => ({
 	default: 'C',
 	useVariables: true,
 	tooltip:
-		'C, C#, Db, F♯… or a variable holding one (e.g. a song key). Anything after the root ("Bb major") is ignored.',
+		'A key (C, C#, Db, F♯, "Bb major"), or text containing "Key: …" such as ProPresenter slide notes, or a variable holding either.',
 })
 
 export function tuneActions(self: LV1Instance): CompanionActionDefinitions {
@@ -205,14 +205,27 @@ export function tuneActions(self: LV1Instance): CompanionActionDefinitions {
 			name: 'WavesTune: Set root (key)',
 			description:
 				'Sets the Scale Root of every Waves Tune Real-Time the target covers. Nothing else in the plugin changes.',
-			options: [rootField(), ...targetFields(self)],
+			options: [
+				rootField(),
+				{
+					type: 'checkbox',
+					id: 'quiet',
+					label: 'Text without a key does nothing, without a warning (for slide notes)',
+					default: false,
+				},
+				...targetFields(self),
+			],
 			callback: async (a) => {
-				const pitch = parseNote(a.options.root)
-				if (pitch == null) {
-					self.log('warn', `WavesTune: "${optText(a.options.root)}" is not a note`)
+				const key = findKey(a.options.root)
+				if (!key) {
+					if (!a.options.quiet)
+						self.log(
+							'warn',
+							`WavesTune: no key in "${optText(a.options.root)}" (use "Bb", or "Key: Bb" in longer text)`,
+						)
 					return
 				}
-				await setTuneRoot(self, targetOf(a.options), pitch, optText(a.options.root))
+				await setTuneRoot(self, targetOf(a.options), key.pitch, key.spelling)
 			},
 		},
 		tuneStepRoot: {
@@ -278,8 +291,8 @@ export function tuneFeedbacks(self: LV1Instance): CompanionFeedbackDefinitions {
 			defaultStyle: { bgcolor: GREEN, color: WHITE },
 			options: [rootField(), ...targetFields(self)],
 			callback: (fb) => {
-				const pitch = parseNote(fb.options.root)
-				return pitch != null && tuneSummary(self, targetOf(fb.options)).root === pitch
+				const key = findKey(fb.options.root)
+				return key != null && tuneSummary(self, targetOf(fb.options)).root === key.pitch
 			},
 		},
 		tuneDisagree: {

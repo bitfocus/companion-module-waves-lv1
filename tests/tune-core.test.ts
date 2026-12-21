@@ -7,6 +7,7 @@ import {
 	findRootParams,
 	keyName,
 	rootSpelling,
+	findKey,
 	isTunePlugin,
 	noteName,
 	parseNote,
@@ -170,4 +171,40 @@ void test('keyName / rootSpelling', () => {
 	assert.equal(rootSpelling('bb major'), 'Bb')
 	assert.equal(rootSpelling('F♯'), 'F#')
 	assert.equal(rootSpelling('Bypass'), null)
+})
+
+void test('findKey: a key on its own, or after the word "key" in longer text', () => {
+	const k = (t: unknown) => {
+		const r = findKey(t)
+		return r && `${r.pitch}:${r.spelling}`
+	}
+	// the text is only a key (a Set root button or variable)
+	assert.equal(k('Bb'), '10:Bb')
+	assert.equal(k(' c# minor '), '1:C#')
+	assert.equal(k('Bbm'), '10:Bb')
+	assert.equal(k('C#/Db'), '1:C#')
+	assert.equal(k('A#'), '10:A#')
+	assert.equal(k('G major'), '7:G')
+	assert.equal(k('E♭'), '3:Eb')
+	// slide notes
+	assert.equal(k('Key: Bb'), '10:Bb')
+	assert.equal(k('key:Eb'), '3:Eb')
+	assert.equal(k('KEY - F#m'), '6:F#')
+	assert.equal(k('Intro x2\n[Key Eb]\nwatch the band'), '3:Eb')
+	assert.equal(k('Key change to C'), '0:C')
+	assert.equal(k('Key change: D'), '2:D')
+	assert.equal(k('in the key of D'), '2:D')
+	assert.equal(k('Key = A, capo 2'), '9:A')
+	assert.equal(k('Key: Bb → C'), '10:Bb')
+	// no key: never guessed
+	assert.equal(k(''), null)
+	assert.equal(k(undefined), null)
+	assert.equal(k('A cappella first verse'), null)
+	assert.equal(k('Be still'), null)
+	assert.equal(k('Keys only for the intro'), null)
+	assert.equal(k('Keyboard: pad in D'), null)
+	assert.equal(k('monkey business'), null)
+	assert.equal(k('Key changes here'), null)
+	assert.equal(k('Key: up a step'), null)
+	assert.equal(k('Bb please'), null)
 })

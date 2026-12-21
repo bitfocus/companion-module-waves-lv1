@@ -120,6 +120,35 @@ export function rootSpelling(text: unknown): string | null {
 	return t[0].toUpperCase() + acc
 }
 
+/**
+ * "Key" as a word (not "keys", "keyboard", "monkey"), optionally "key change (to)" / "key of",
+ * then separators, then the note and what may follow a root (see parseNote).
+ */
+const KEY_IN_TEXT =
+	/(?:^|[^a-z])key(?:\s+change)?(?:\s+(?:of|to))?(?![a-z])\s*[:=\-–—>→]*\s*([a-g](?:#|b)?)(?=$|[\s/\-(),.;\]]|m(?:aj|in)?(?:$|[\s/),.;\]])|maj|min|major|minor)/i
+
+/** Text that is only a key: "Bb", "c# minor", "Bbm", "C#/Db", "G major". */
+const ONLY_A_KEY = /^\s*[a-g](?:#|b)?(?:\s*\/\s*[a-g](?:#|b)?)?\s*(?:m|min|minor|maj|major)?\s*$/i
+
+/**
+ * A key in free text, for slide notes and the like: the text itself when it is only a key
+ * ("Bb", "c# minor", "C#/Db"), otherwise the first "Key: Bb", "KEY - F#m", "[Key Eb]",
+ * "key of D", "Key change to C" in it. Longer text needs the word "key" ("A cappella" is not A).
+ * Null when there is none: text without a key is never guessed at.
+ * spelling is the root as written ("A#" or "Bb"), for Tune RT's separate sharp / flat states.
+ */
+export function findKey(text: unknown): { pitch: number; spelling: string } | null {
+	if (typeof text !== 'string' && typeof text !== 'number') return null
+	const t = String(text).replace(/♯/g, '#').replace(/♭/g, 'b')
+	const whole = ONLY_A_KEY.test(t) ? parseNote(t) : null
+	if (whole != null) return { pitch: whole, spelling: rootSpelling(t) ?? noteName(whole) }
+	const m = KEY_IN_TEXT.exec(t)
+	if (!m) return null
+	const pitch = parseNote(m[1])
+	if (pitch == null) return null
+	return { pitch, spelling: rootSpelling(m[1]) ?? noteName(pitch) }
+}
+
 export type MappingSource = 'list' | 'learned' | 'learned-offset' | 'range' | 'guess'
 
 /**
