@@ -62,6 +62,8 @@ import {
 } from './surface-model.js'
 import type { FadeCurve } from './surface-ui.js'
 import { surfaceVariableValues } from './surface-presets.js'
+import { RootMapper } from './tune-core.js'
+import { TUNE_FEEDBACKS, tuneLearn } from './tune.js'
 import type {
 	ControlProps,
 	EmotionSignal,
@@ -195,6 +197,8 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 	public surface: SurfaceClient | null = null
 	/** Last value of every eMotion control the driver reported, key = controlKey(). */
 	public surfaceControls = new Map<string, ControlUpdate>()
+	/** Waves Tune: state number ↔ root, learned from the desk's value texts. */
+	public tuneRoots = new RootMapper()
 	/** Controls already requested with getx on the current driver connection. */
 	private surfaceAsked = new Set<string>()
 	/** Why the driver side is not usable, shown as the connection status. null = fine. */
@@ -574,6 +578,7 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 			this.surfaceRealWatch(c)
 			this.surfaceWatchImplicitMutes(c)
 			this.surfaceLearn(c)
+			if (tuneLearn(this, c)) this.scheduleSurfaceVariables()
 			const kind = this.surfaceModel.applyControl(c)
 			if (kind === 'names') this.scheduleSurfaceDefinitions()
 			else if (kind === 'tb') this.pushSurfaceVariables()
@@ -1477,6 +1482,7 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 				'surfacePage',
 				'surfaceModePreset',
 				'surfaceMixLayer',
+				...TUNE_FEEDBACKS,
 			)
 		}, 30)
 	}
