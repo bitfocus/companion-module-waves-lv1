@@ -17,6 +17,8 @@
 //   ROOT_START  note of state 0       (chromatic only; default "C")
 //   ROOT_PROPS  0 = props carry no first / last text (chromatic only)
 //   NO_ECHO     1 = do not echo writes back (a desk that stays quiet)
+//   LOADING_MS  for this long after starting, only channel 1's Tune is there (eMotion still loading
+//               the session when the module connects); the other three appear after it
 //
 // Type on stdin to act as the engineer at the desk:
 //   root <channel 1-8> <note>   change one Tune's root on the "desk"
@@ -94,7 +96,9 @@ function setRoot(track, state) {
 	values.set(`${track}.${ROOT_IDX}`, state)
 	if (REAL) values.set(`${track}.16`, letterIndex(state))
 }
-const hasTune = (tt, track, slot) => tt === 0 && track >= 0 && track < 4 && slot === 0
+const loadedAt = Date.now() + parseInt(env.LOADING_MS ?? '0', 10)
+const tunesNow = () => (Date.now() < loadedAt ? 1 : 4)
+const hasTune = (tt, track, slot) => tt === 0 && track >= 0 && track < tunesNow() && slot === 0
 
 const clients = new Set()
 const addr = (a) => a.join(' ')

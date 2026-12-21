@@ -63,7 +63,7 @@ import {
 import type { FadeCurve } from './surface-ui.js'
 import { surfaceVariableValues } from './surface-presets.js'
 import { RootMapper } from './tune-core.js'
-import { TUNE_FEEDBACKS, tuneLearn } from './tune.js'
+import { TUNE_FEEDBACKS, tuneInstances, tuneLearn } from './tune.js'
 import type {
 	ControlProps,
 	EmotionSignal,
@@ -728,6 +728,9 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 		const read = () => {
 			if (!s.isReady()) return
 			for (const a of this.surfaceModel.probeAddresses()) s.getx(a)
+			// The racks too: read while the session was still loading, they can miss plugins (a Tune
+			// on one vocal of four), and inserting or removing a plugin later sends nothing.
+			this.surfaceReadRacks(s)
 			// The scene list too: asked at connect, it is empty while eMotion is still loading the session.
 			s.requestScenes()
 		}
@@ -775,8 +778,20 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 		}, 400)
 	}
 
+	/** Tunes on input channels at the last count (logged when it changes). */
+	private tuneCountLogged: number | null = null
+
 	private pushSurfaceVariables(): void {
 		this.setVariableValues(surfaceVariableValues(this))
+		const tunes = tuneInstances(this)
+		// Not the 0 of the first moments after connecting, before the racks are read.
+		if (tunes.length !== this.tuneCountLogged && !(this.tuneCountLogged === null && tunes.length === 0)) {
+			this.tuneCountLogged = tunes.length
+			const where = tunes.map(
+				(t) => `${this.surfaceModel.name(t.tt, t.track) || `ch ${t.track + 1}`} slot ${t.slot + 1}`,
+			)
+			this.log('info', `WavesTune: ${tunes.length} on input channels${where.length ? ` (${where.join(', ')})` : ''}`)
+		}
 	}
 
 	private surfaceVariablesTimer: NodeJS.Timeout | null = null
@@ -786,6 +801,19 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 			this.surfaceVariablesTimer = null
 			this.pushSurfaceVariables()
 		}, 100)
+	}
+
+	/** Which plugin sits in each rack slot of the tracks that exist (name and code). */
+	private surfaceReadRacks(s: SurfaceClient): void {
+		for (const t of SURFACE_TRACK_TYPES) {
+			if (!RACK_TYPES.includes(t.tt)) continue
+			for (const tr of this.surfaceModel.list(t.tt)) {
+				for (let slot = 0; slot < RACK_SLOTS; slot++) {
+					s.getx(strip.slotName(t.tt, tr.track, slot))
+					s.getx(strip.slotCode(t.tt, tr.track, slot))
+				}
+			}
+		}
 	}
 
 	/** After the names: faders (dB), mutes, solos and rack slots of the tracks that exist, mute groups, Mute All. */
