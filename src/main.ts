@@ -16,7 +16,7 @@ import {
 	type CompanionVariableValues,
 	type SomeCompanionConfigField,
 } from '@companion-module/base'
-import { GetConfigFields, type ModuleConfig } from './config.js'
+import { GetConfigFields, type ModuleConfig, type ModuleSecrets } from './config.js'
 import { UpdateActions } from './actions.js'
 import { UpdateFeedbacks } from './feedbacks.js'
 import { UpdatePresets } from './presets.js'
@@ -117,7 +117,7 @@ interface SendState {
 /** What the module gives Companion: the config, and actions / feedbacks / variables by id. */
 export type ModuleSchema = {
 	config: ModuleConfig
-	secrets: undefined
+	secrets: ModuleSecrets
 	actions: Record<string, { options: CompanionOptionValues }>
 	feedbacks: Record<string, CompanionFeedbackSchema<CompanionOptionValues>>
 	variables: CompanionVariableValues
@@ -125,6 +125,8 @@ export type ModuleSchema = {
 
 export class LV1Instance extends InstanceBase<ModuleSchema> {
 	public config!: ModuleConfig
+	/** Companion's secrets store: the Companion Surface password. */
+	private secrets: ModuleSecrets = {}
 	public osc: OscTcpClient | null = null
 
 	/** key = `${group}.${ch}` */
@@ -257,8 +259,9 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 		super(internal)
 	}
 
-	async init(config: ModuleConfig): Promise<void> {
+	async init(config: ModuleConfig, _isFirstInit: boolean, secrets: ModuleSecrets | undefined): Promise<void> {
 		this.config = config
+		this.secrets = secrets ?? {}
 		// Scan now and keep scanning in the background: Companion reads the config fields only
 		// when the dialog opens, so the "Discovered LV1" list has to be ready before that.
 		ensureInitialScan()
@@ -302,7 +305,7 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 		scan?.stop()
 	}
 
-	async configUpdated(config: ModuleConfig): Promise<void> {
+	async configUpdated(config: ModuleConfig, secrets: ModuleSecrets | undefined): Promise<void> {
 		const restart =
 			this.config.selected !== config.selected ||
 			this.config.host !== config.host ||
@@ -310,11 +313,12 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 			!!this.config.readIoPatch !== !!config.readIoPatch ||
 			(this.config.mode ?? 'myremote') !== (config.mode ?? 'myremote') ||
 			this.config.surfacePort !== config.surfacePort ||
-			this.config.surfacePassword !== config.surfacePassword ||
+			(this.secrets.surfacePassword ?? '') !== (secrets?.surfacePassword ?? '') ||
 			this.config.surfaceHost !== config.surfaceHost ||
 			(this.config.surfaceSelected ?? '') !== (config.surfaceSelected ?? '')
 		const modeChanged = (this.config.mode ?? 'myremote') !== (config.mode ?? 'myremote')
 		this.config = config
+		this.secrets = secrets ?? {}
 
 		// The other mode's presets would point at actions that no longer exist.
 		if (modeChanged) this.setPresetDefinitions([], {})
@@ -524,14 +528,17 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 	private startSurfaceClient(host: string): void {
 		this.stopSurfaceClient()
 		const port = this.config.surfacePort || SURFACE_DEFAULT_PORT
-		const s = new SurfaceClient({ host, port, password: this.config.surfacePassword ?? '' })
+		const s = new SurfaceClient({ host, port, password: this.secrets.surfacePassword ?? '' })
 		const rejected = 'Companion Surface rejected the password'
 		let failing = false
 		this.surfaceProblem = `Companion Surface not reachable on ${host}:${port} — is it installed and added in eMotion's Controls panel?`
 		this.updateStatus(InstanceStatus.Connecting, `Connecting to Companion Surface on ${host}:${port}`)
 		s.on('ready', (version: string | null) => {
 			failing = false
+			// The values of the last connection may be stale (eMotion restarted, another session):
+			// forgotten with the list of values asked, so the feedbacks below ask the desk again.
 			this.surfaceAsked.clear()
+			this.surfaceControls.clear()
 			this.surfaceModel.reset()
 			this.surfaceKeys.clear()
 			this.nextSurfaceSlot = 1
@@ -1469,6 +1476,7 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 				'surfaceSessionDirty',
 				'surfaceScene',
 				'surfaceSendOn',
+				'surfaceRouted', // (an aux destination follows its send)
 				'surfaceTbAssigned',
 				'surfacePhantom',
 				'surfacePolarity',
@@ -1649,6 +1657,9 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 			}, 2500)
 		})
 		osc.on('close', () => {
+			// A client already replaced (settings changed, mode switched, module stopped) closes after
+			// the fact: its close must not touch the status of the connection that took over.
+			if (this.osc !== osc) return
 			this.myRemoteOk = false
 			this.updateStatus(InstanceStatus.Disconnected)
 			this.consecutiveFailures++

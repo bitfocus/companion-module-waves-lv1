@@ -48,6 +48,7 @@ export class OscTcpClient extends EventEmitter {
 	private socket: net.Socket | null = null
 	private rxBuf: Buffer = Buffer.alloc(0)
 	private destroyed = false
+	private reconnectTimer: NodeJS.Timeout | null = null
 	private connected = false
 
 	constructor(opts: OscTcpClientOptions) {
@@ -81,7 +82,8 @@ export class OscTcpClient extends EventEmitter {
 			this.register().catch((err) => this.emit('error', err instanceof Error ? err : new Error(String(err))))
 		})
 
-		sock.on('data', (chunk) => {
+		// No encoding is set on the socket: the data is always a Buffer.
+		sock.on('data', (chunk: Buffer) => {
 			this.rxBuf = Buffer.concat([this.rxBuf, chunk])
 			this.drain()
 		})
@@ -104,7 +106,12 @@ export class OscTcpClient extends EventEmitter {
 			this.rxBuf = Buffer.alloc(0)
 			this.emit('close', { hadError })
 			if (this.autoReconnect && !this.destroyed) {
-				setTimeout(() => this.connect(), this.reconnectMs)
+				// Kept so disconnect() can cancel it: a stopped client must never reconnect by itself.
+				if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+				this.reconnectTimer = setTimeout(() => {
+					this.reconnectTimer = null
+					this.connect()
+				}, this.reconnectMs)
 			}
 		})
 
@@ -114,6 +121,8 @@ export class OscTcpClient extends EventEmitter {
 	disconnect(): void {
 		this.destroyed = true
 		this.autoReconnect = false
+		if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+		this.reconnectTimer = null
 		if (this.socket) this.socket.destroy()
 	}
 
