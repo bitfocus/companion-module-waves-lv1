@@ -1,10 +1,10 @@
 import type { CompanionMigrationAction, CompanionStaticUpgradeScript } from '@companion-module/base'
-import type { ModuleConfig } from './config.js'
+import type { ModuleConfig, ModuleSecrets } from './config.js'
 import { SURFACE_DEFAULT_PORT } from './surface.js'
 import { SURFACE_FUNCTIONS } from './surface-functions.js'
 
 /** 2.0.0: connection mode and Companion Surface port for connections created before they existed. */
-const v130SurfaceDefaults: CompanionStaticUpgradeScript<ModuleConfig> = (_context, props) => {
+const v130SurfaceDefaults: CompanionStaticUpgradeScript<ModuleConfig, ModuleSecrets> = (_context, props) => {
 	const config = props.config
 	if (!config || (config.mode && config.surfacePort))
 		return { updatedConfig: null, updatedActions: [], updatedFeedbacks: [] }
@@ -32,7 +32,7 @@ function optionValue(opt: unknown): string {
  * 2.1.2: "eMotion function" lost its free "Number" field for dropdowns with eMotion's own lists.
  * The number was sent as is, so it becomes the same choice (Mute group: it meant group N).
  */
-const v212FunctionDropdowns: CompanionStaticUpgradeScript<ModuleConfig> = (_context, props) => {
+const v212FunctionDropdowns: CompanionStaticUpgradeScript<ModuleConfig, ModuleSecrets> = (_context, props) => {
 	const updatedActions: CompanionMigrationAction[] = []
 	for (const action of props.actions) {
 		if (action.actionId !== 'surfaceFunction' || action.options.number === undefined) continue
@@ -56,4 +56,23 @@ const v212FunctionDropdowns: CompanionStaticUpgradeScript<ModuleConfig> = (_cont
 	return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 }
 
-export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig>[] = [v130SurfaceDefaults, v212FunctionDropdowns]
+/** 2.1.4: the Companion Surface password moves from the config (readable in the settings and in
+ *  exports) to the secrets store. */
+const v214PasswordToSecrets: CompanionStaticUpgradeScript<ModuleConfig, ModuleSecrets> = (_context, props) => {
+	const config = props.config
+	if (!config || config.surfacePassword === undefined)
+		return { updatedConfig: null, updatedActions: [], updatedFeedbacks: [] }
+	const { surfacePassword, ...rest } = config
+	return {
+		updatedConfig: rest,
+		updatedSecrets: surfacePassword ? { ...(props.secrets ?? {}), surfacePassword } : null,
+		updatedActions: [],
+		updatedFeedbacks: [],
+	}
+}
+
+export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig, ModuleSecrets>[] = [
+	v130SurfaceDefaults,
+	v212FunctionDropdowns,
+	v214PasswordToSecrets,
+]

@@ -17,7 +17,8 @@ export type ModuleConfig = {
 	mode?: 'myremote' | 'surface'
 	/** TCP port of the Companion Surface driver (its .ini on the desk computer). */
 	surfacePort?: number
-	/** Password set in the Companion Surface .ini (blank = none). */
+	/** Before 2.1.4 the Companion Surface password was kept here, readable; the 2.1.4 upgrade script
+	 *  moves it to the secrets (ModuleSecrets). */
 	surfacePassword?: string
 	/** IP or name (e.g. localhost) of the eMotion LV1 computer in Companion Surface mode (override).
 	 *  Blank = the LV1 picked in `surfaceSelected`, else the first one found on the network. */
@@ -26,6 +27,12 @@ export type ModuleConfig = {
 	surfaceSelected?: string
 	/** Companion Surface mode: VU meter variables for every strip (more traffic from the desk). */
 	surfaceVuVariables?: boolean
+}
+
+/** Kept in Companion's secrets store, not in the config: not shown back in the settings, not in exports. */
+export type ModuleSecrets = {
+	/** Password set in the Companion Surface .ini (blank = none). */
+	surfacePassword?: string
 }
 
 const IPV4_OR_EMPTY = '/^$|^(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)$/'
@@ -162,7 +169,7 @@ export function GetConfigFields(config?: Partial<ModuleConfig>): SomeCompanionCo
 			isVisibleExpression: surfaceOnly,
 		},
 		{
-			type: 'textinput',
+			type: 'secret-text',
 			id: 'surfacePassword',
 			label: 'Password (blank = none)',
 			width: 3,
