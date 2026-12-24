@@ -141,6 +141,11 @@ export class SurfaceClient extends EventEmitter {
 		return this.ready
 	}
 
+	/** True when every read asked for so far has been answered. */
+	readsDone(): boolean {
+		return this.pending.length === 0 && this.inflight <= 0
+	}
+
 	setx(a: ControlAddress, value: number): void {
 		this.write(`setx ${addr(a)} ${value}`)
 	}
