@@ -358,8 +358,15 @@ can be in any rack slot.
 - **WavesTune: Root up / down**: by one or more semitones. B wraps to C.
 - **WavesTune: Match all to the first**: copies the root of the first Tune (the
   lowest channel) to the others, for when one was changed by hand.
+- **WavesTune: Look for Tunes again**: reads the racks of the input channels again.
+  The desk doesn't report a plugin being inserted, moved or removed, so use this
+  after doing that while connected.
 
-Each action has the same three options:
+The racks are read when the module connects (and again 5, 15 and 30 seconds later,
+in case the session was still loading). After that they are read only on demand: by
+_Look for Tunes again_, or when an action finds no Tune to change.
+
+Each of the first three actions has the same three options:
 
 - **Which Tunes**: every Tune on input channels (the default), every Tune on the
   desk, or the Tune on one strip.

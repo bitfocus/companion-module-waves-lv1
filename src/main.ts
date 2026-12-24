@@ -728,13 +728,17 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 		const read = () => {
 			if (!s.isReady()) return
 			for (const a of this.surfaceModel.probeAddresses()) s.getx(a)
-			// The racks too: read while the session was still loading, they can miss plugins (a Tune
-			// on one vocal of four), and inserting or removing a plugin later sends nothing.
-			this.surfaceReadRacks(s)
 			// The scene list too: asked at connect, it is empty while eMotion is still loading the session.
 			s.requestScenes()
 		}
-		for (const ms of [5000, 15000, 30000]) this.surfaceNameTimers.push(setTimeout(read, ms))
+		// The racks too, but only these times: read while the session was still loading, they can miss
+		// plugins (a Tune on one vocal of four). They are far more reads than the names, so never on
+		// the interval; later changes are picked up on demand (surfaceRereadRacks).
+		const readAll = () => {
+			read()
+			if (s.isReady()) this.surfaceReadRacks(s)
+		}
+		for (const ms of [5000, 15000, 30000]) this.surfaceNameTimers.push(setTimeout(readAll, ms))
 		this.surfaceNameTimers.push(setInterval(read, 60000))
 		// Modes preset names can be edited in eMotion at any time (driver 0.1.27+; nothing is sent when they change).
 		this.surfaceNameTimers.push(setInterval(() => s.isReady() && s.requestModeNames(), 15000))
@@ -803,11 +807,23 @@ export class LV1Instance extends InstanceBase<ModuleSchema> {
 		}, 100)
 	}
 
+	/**
+	 * Read the racks of the input channels again (or of one strip), on demand: the desk says nothing
+	 * when a plugin is inserted or removed. False when the driver is not connected.
+	 */
+	surfaceRereadRacks(only?: { tt: number; track: number }): boolean {
+		const s = this.surface
+		if (!s?.isReady()) return false
+		this.surfaceReadRacks(s, [only?.tt ?? 0], only?.track)
+		return true
+	}
+
 	/** Which plugin sits in each rack slot of the tracks that exist (name and code). */
-	private surfaceReadRacks(s: SurfaceClient): void {
+	private surfaceReadRacks(s: SurfaceClient, types = RACK_TYPES, track?: number): void {
 		for (const t of SURFACE_TRACK_TYPES) {
-			if (!RACK_TYPES.includes(t.tt)) continue
+			if (!RACK_TYPES.includes(t.tt) || !types.includes(t.tt)) continue
 			for (const tr of this.surfaceModel.list(t.tt)) {
+				if (track !== undefined && tr.track !== track) continue
 				for (let slot = 0; slot < RACK_SLOTS; slot++) {
 					s.getx(strip.slotName(t.tt, tr.track, slot))
 					s.getx(strip.slotCode(t.tt, tr.track, slot))

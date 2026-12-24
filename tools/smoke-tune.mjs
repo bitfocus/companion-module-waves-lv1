@@ -39,6 +39,19 @@ const self = {
 	surfaceControls: new Map(),
 	tuneRoots: new RootMapper(),
 	log: (level, msg) => logs.push(`[${level}] ${msg}`),
+	/** Rack re-reads asked for, as LV1Instance.surfaceRereadRacks does them. */
+	rereads: [],
+	surfaceRereadRacks(only) {
+		this.rereads.push(only ? `${only.tt}.${only.track}` : 'inputs')
+		for (const { track } of this.surfaceModel.list(only?.tt ?? 0)) {
+			if (only && track !== only.track) continue
+			for (let s = 0; s < 8; s++) {
+				client.getx(strip.slotName(only?.tt ?? 0, track, s))
+				client.getx(strip.slotCode(only?.tt ?? 0, track, s))
+			}
+		}
+		return true
+	},
 	surfacePluginText(tt, track, slot, index) {
 		const a = strip.param(tt, track, slot, index)
 		const c = this.surfaceControls.get(controlKey(a))
@@ -79,13 +92,6 @@ client.connect()
 await new Promise((r) => client.once('ready', r))
 for (const a of self.surfaceModel.probeAddresses()) client.getx(a)
 await sleep(300)
-for (let t = 0; t < 8; t++)
-	for (let s = 0; s < 8; s++) {
-		client.getx(strip.slotName(0, t, s))
-		client.getx(strip.slotCode(0, t, s))
-	}
-await sleep(600)
-
 const target = { scope: 'inputs', strip: { tt: 0, track: 0 }, match: 'tune' }
 const roots = () => tuneInstances(self, target).map((i) => i.track)
 const sum = async () => {
@@ -109,6 +115,23 @@ async function check(name, fn) {
 	}
 }
 
+await check('no Tune known yet: Root up re-reads the input racks once, then changes all 4', async () => {
+	assert.deepEqual(roots(), [])
+	const act = tuneActions(self)
+	const up = () => act.tuneStepRoot.callback({ options: { dir: 'up', steps: '1', scope: 'inputs', match: 'tune' } }, {})
+	const start = (process.env.LAYOUT ?? 'real') !== 'chromatic' ? 'A' : 'C'
+	await Promise.all([
+		up(), // needs the root the desk shows, so it waits for the values too
+		act.tuneSetRoot.callback({ options: { root: start, scope: 'inputs', match: 'tune' } }, {}), // the last press wins
+	])
+	await sleep(200)
+	assert.deepEqual(self.rereads, ['inputs'])
+	const writes = deskLog.filter((l) => l.includes('←'))
+	assert.equal(writes.length, 8, deskLog.join('\n'))
+	for (let ch = 1; ch <= 4; ch++)
+		assert.match(writes.filter((l) => l.includes(`Vox ${ch} `)).at(-1) ?? '', new RegExp(`← ${start} `))
+	assert.equal(logs.filter((l) => l.includes('[warn]')).length, 0, logs.join('\n'))
+})
 await check('finds the 4 Tunes on Vox 1-4, slot 1, with a root parameter', async () => {
 	assert.deepEqual(roots(), [0, 1, 2, 3])
 	for (const i of tuneInstances(self, target)) assert.equal(i.params.length, 1, `${i.name}: root param`)
@@ -183,6 +206,21 @@ await check('slide notes: "Key: Eb" sets Eb; notes without a key change nothing,
 	await sleep(200)
 	assert.equal((await sum()).root, Ds)
 	assert.equal(logs.slice(before).filter((l) => l.includes('[warn]')).length, 0, logs.slice(before).join('\n'))
+})
+await check('Tunes known: none of the actions above read the racks again', async () => {
+	assert.deepEqual(self.rereads, ['inputs'])
+})
+await check('nothing found: a strip without a Tune is read once, not on every press', async () => {
+	const press = (root) =>
+		tuneActions(self).tuneSetRoot.callback({ options: { root, scope: 'strip', strip: '0:5', match: 'tune' } }, {})
+	await press('D')
+	await press('F')
+	assert.equal(logs.filter((l) => l.includes('no plugin matching')).length, 2, logs.join('\n'))
+	assert.deepEqual(self.rereads, ['inputs', '0.5'])
+})
+await check('"Look for Tunes again" reads the input racks', async () => {
+	await tuneActions(self).tuneRefresh.callback({ options: {} }, {})
+	assert.deepEqual(self.rereads, ['inputs', '0.5', 'inputs'])
 })
 await check('no "guessing the order" warning was needed', async () => {
 	assert.equal(logs.filter((l) => l.includes('not known yet')).length, 0, logs.join('\n'))

@@ -125,6 +125,43 @@ function warnOnce(self: LV1Instance, key: string, msg: string): void {
 	self.log('warn', msg)
 }
 
+/** Racks are re-read on demand at most this often, so a trigger on a session without Tunes stays quiet. */
+const REREAD_GAP_MS = 10_000
+/** Longest wait for the answers to a re-read. */
+const REREAD_WAIT_MS = 5000
+
+const rereads = new WeakMap<LV1Instance, Map<string, { at: number; done: Promise<void> }>>()
+
+async function readsAnswered(self: LV1Instance, deadline: number): Promise<void> {
+	while (self.surface?.isReady() && !self.surface.readsDone() && Date.now() < deadline)
+		await new Promise((r) => setTimeout(r, 25))
+}
+
+/**
+ * Before an action: when the target has no Tune yet, read the racks again (the input channels, or
+ * the chosen strip) and wait for the answers. The desk does not report a plugin being inserted.
+ * Actions call it once, first, so presses made during the wait are still written in their order.
+ */
+async function lookForTunes(self: LV1Instance, target: TuneTarget): Promise<void> {
+	let recent = rereads.get(self)
+	if (!recent) rereads.set(self, (recent = new Map()))
+	const only = target.scope === 'strip' ? target.strip : undefined
+	const key = only ? `${only.tt}.${only.track}` : 'inputs'
+	const last = recent.get(key)
+	// Actions that arrive while a re-read is running wait for the same one.
+	if (last && Date.now() - last.at < REREAD_GAP_MS) return last.done
+	if (tuneInstances(self, target).length || !self.surfaceRereadRacks(only)) return
+	const at = Date.now()
+	const done = (async () => {
+		// The slots, and the parameter list of a plugin seen for the first time.
+		await readsAnswered(self, at + REREAD_WAIT_MS)
+		tuneSummary(self, target) // asks for the roots not known yet
+		await readsAnswered(self, at + REREAD_WAIT_MS)
+	})()
+	recent.set(key, { at, done })
+	return done
+}
+
 /** Write a root to every Tune of the target. Returns how many were written. */
 export async function setTuneRoot(
 	self: LV1Instance,
@@ -225,7 +262,9 @@ export function tuneActions(self: LV1Instance): CompanionActionDefinitions {
 						)
 					return
 				}
-				await setTuneRoot(self, targetOf(a.options), key.pitch, key.spelling)
+				const target = targetOf(a.options)
+				await lookForTunes(self, target)
+				await setTuneRoot(self, target, key.pitch, key.spelling)
 			},
 		},
 		tuneStepRoot: {
@@ -247,6 +286,7 @@ export function tuneActions(self: LV1Instance): CompanionActionDefinitions {
 			],
 			callback: async (a) => {
 				const target = targetOf(a.options)
+				await lookForTunes(self, target)
 				const sum = tuneSummary(self, target)
 				const from = sum.root ?? (sum.agree ? null : firstKnown(self, target))
 				if (from == null) {
@@ -263,12 +303,22 @@ export function tuneActions(self: LV1Instance): CompanionActionDefinitions {
 			options: targetFields(self),
 			callback: async (a) => {
 				const target = targetOf(a.options)
+				await lookForTunes(self, target)
 				const from = firstKnown(self, target)
 				if (from == null) {
 					self.log('warn', 'WavesTune: root of the first Tune not known yet')
 					return
 				}
 				await setTuneRoot(self, target, from)
+			},
+		},
+		tuneRefresh: {
+			name: 'WavesTune: Look for Tunes again',
+			description:
+				'Reads the racks of the input channels again. Use it after inserting, moving or removing a Tune while connected.',
+			options: [],
+			callback: async () => {
+				if (!self.surfaceRereadRacks()) self.log('warn', 'WavesTune: Companion Surface is not connected')
 			},
 		},
 	}
