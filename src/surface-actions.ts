@@ -32,6 +32,7 @@ import {
 	type AnyOpt,
 } from './surface-ui.js'
 import { featureActions, featureFeedbacks } from './surface-features.js'
+import { tuneActions, tuneFeedbacks } from './tune.js'
 import { parityActions, parityFeedbacks, sceneChoices } from './surface-parity.js'
 
 /** A function's SelectionIndex and target track from the action's options (-1 = unused). */
@@ -91,6 +92,7 @@ export function surfaceActions(self: LV1Instance): CompanionActionDefinitions {
 
 	return {
 		...featureActions(self),
+		...tuneActions(self),
 		...parityActions(self),
 		surfaceFlip: {
 			name: 'Flip: Sends on fader',
@@ -278,6 +280,7 @@ export function surfaceActions(self: LV1Instance): CompanionActionDefinitions {
 export function surfaceFeedbacks(self: LV1Instance): CompanionFeedbackDefinitions {
 	return {
 		...featureFeedbacks(self),
+		...tuneFeedbacks(self),
 		...parityFeedbacks(self),
 		surfaceKeyHeld: {
 			type: 'boolean',

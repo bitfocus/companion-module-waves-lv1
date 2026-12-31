@@ -20,6 +20,7 @@ import {
 } from './surface-model.js'
 import { controlKey } from './surface-client.js'
 import { trackColorHex } from './surface-parity.js'
+import { tunePresets, tuneVariableDefinitions, tuneVariableValues } from './tune.js'
 import {
 	FN_FLIP_SENDS,
 	FN_TB_PRESET,
@@ -535,6 +536,7 @@ export function surfacePresets(self: LV1Instance): Record<string, Preset> {
 		)
 	})
 
+	Object.assign(presets, tunePresets(self))
 	return presets
 }
 
@@ -629,6 +631,7 @@ export function surfaceVariableDefinitions(self: LV1Instance): Array<{ variableI
 	self.surfaceModel.sceneList.forEach((name, i) =>
 		defs.push({ variableId: `scene_${i + 1}_name`, name: `Scene ${i + 1} name (${name || 'no name'})` }),
 	)
+	defs.push(...tuneVariableDefinitions())
 	return defs
 }
 
@@ -735,5 +738,6 @@ export function surfaceVariableValues(self: LV1Instance): Record<string, string>
 		const mg = self.surfaceControls.get(controlKey(muteGroupAddress(gi)))
 		v[`mg_${gi + 1}`] = mg ? (mg.value >= 0.5 ? 'on' : 'off') : ''
 	}
+	Object.assign(v, tuneVariableValues(self))
 	return v
 }

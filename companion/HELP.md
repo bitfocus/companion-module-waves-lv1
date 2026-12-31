@@ -254,6 +254,8 @@ With it the module does everything over the network, without MyRemote:
   (on the input bank, A or B, each channel uses)
 - **eMotion plugins**: any parameter, picked by plugin and parameter name, with
   fades; slot bypass (slots 1-8) and rack In / Out
+- **Waves Tune Real-Time key**: set the root of every Tune at once, step it up /
+  down, and see it on the buttons (see _Waves Tune Real-Time_ below)
 - **Every eMotion shortcut function** (scenes, lock, recording, tap tempo…), with
   the same choices as eMotion's user-key menu (EQ / Dynamics / Filter / plugin slot,
   Mixer 1 / 2, tab, top bay mode, mute group, aux, scene), and **MyRemote's own 16
@@ -332,7 +334,74 @@ gear window (Controls panel → Companion Surface → gear):
   it. In sends on fader it shows the pans of the sends.
 
 Keep **Verbose log** off unless asked for it: it writes every change made on
-the desk to a file and slows eMotion down.
+the desk to a file and slows eMotion down. (On macOS with eMotion 17.3 it can
+also crash eMotion when the surface is added.)
+
+### Waves Tune Real-Time (key per song)
+
+Changes the key (**Scale Root**) of every Waves Tune Real-Time in the session
+from one button, like the plugin's own _Send to All_. Only the root is written:
+scale type, speed and everything else in the plugin stay as they are. The Tunes
+can be in any rack slot.
+
+**Actions**
+
+- **WavesTune: Set root (key)**: type the key (`D`, `F#`, `Bb major`,
+  `c# minor`) or a variable holding one, for example a song key from elsewhere.
+  Longer text works when it contains the word "key": `Key: Bb`, `KEY - F#m`,
+  `[Key Eb]`, `key of D`, `Key change to C`. That makes ProPresenter slide notes
+  usable as they are (see below). Text with no key is never guessed at: `A cappella`
+  is not A, and `Keyboard` or `Keys` don't count. Tune RT lists both spellings of
+  the black keys, and the one you type is the one it shows (`A#` or `Bb`). Tick
+  **Text without a key does nothing, without a warning** when the text comes from
+  slide notes, so slides with no key leave the Tunes alone without filling the log.
+- **WavesTune: Root up / down**: by one or more semitones. B wraps to C.
+- **WavesTune: Match all to the first**: copies the root of the first Tune (the
+  lowest channel) to the others, for when one was changed by hand.
+- **WavesTune: Look for Tunes again**: reads the racks of the input channels again.
+  The desk doesn't report a plugin being inserted, moved or removed, so use this
+  after doing that while connected.
+
+The racks are read when the module connects (and again 5, 15 and 30 seconds later,
+in case the session was still loading). After that they are read only on demand: by
+_Look for Tunes again_, or when an action finds no Tune to change.
+
+Each of the first three actions has the same three options:
+
+- **Which Tunes**: every Tune on input channels (the default), every Tune on the
+  desk, or the Tune on one strip.
+- **Plugin name contains** (default `tune`): which rack plugins count. eMotion
+  reports Waves Tune Real-Time as `Tune RT`.
+
+**Feedbacks**
+
+- **WavesTune: Root is**: true when every Tune shows that key (green by default).
+- **WavesTune: Instances disagree**: true when two Tunes show different keys
+  (amber by default), for example after a change made in eMotion.
+
+**Variables**
+
+- `$(lv1:tune_root)`: the key of the Tunes on input channels, in the usual
+  spelling (C, Db, D, Eb, E, F, F#, G, Ab, A, Bb, B). `mixed` when they disagree,
+  empty when not known yet.
+- `$(lv1:tune_root_flat)`: the same, always spelled with flats.
+- `$(lv1:tune_count)`: how many Tunes were found on input channels.
+- `$(lv1:tune_agree)`: `yes` or `no`.
+
+**Presets**: the **WavesTune** section has one button per key (it lights up when
+the Tunes are in that key), Key ▲ / ▼, a display of the current key that turns
+amber when the Tunes disagree, and a SYNC button for _Match all to the first_.
+
+**Key from ProPresenter slide notes.** With the _ProPresenter API_ module
+connected to ProPresenter, add a Companion **Trigger**: event _On variable change_
+of `$(propresenter:active_presentation_current_slide_notes)` (use your ProPresenter
+connection's label), action **WavesTune: Set root** with that variable as the key
+and the quiet box ticked. Then a slide whose notes say `Key: Bb` sets the Tunes,
+and other slides change nothing. A key set by hand on the Stream Deck stays until
+the next slide with a key.
+
+If a button does nothing, check the Companion log. It names a Tune that reports
+no root parameter, and says so when no plugin matched _Plugin name contains_.
 
 ## Auto-discovery
 
